@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05030c">
+  <title>Olga, galaxia de palabras</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
+  <style>
+    :root { --pink:#ff4fa3; --soft:#ffc9e4; --violet:#cfa8ff; color-scheme:dark }
+    * { box-sizing:border-box }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden }
+    body {
+      position:fixed; inset:0; touch-action:none; user-select:none;
+      background:radial-gradient(ellipse at 50% 45%, #1b0a2e 0%, #05030c 72%);
+      color:#fff4fa; font-family:"Marck Script","Segoe Script",cursive;
+    }
+    canvas { position:fixed; inset:0; width:100%; height:100%; cursor:grab; touch-action:none }
+    canvas:active { cursor:grabbing }
+    #title { position:fixed; top:calc(env(safe-area-inset-top) + 14px); left:18px;
+      font-size:clamp(28px,6vw,42px); color:var(--soft); text-shadow:0 0 18px var(--pink) }
+    #hint { position:fixed; top:calc(env(safe-area-inset-top) + 62px); left:18px;
+      max-width:60vw; opacity:.72; font-size:16px; transition:opacity .5s }
+    #dock { position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 12px);
+      display:flex; flex-direction:column; align-items:center; pointer-events:none }
+    #themes { display:flex; gap:8px; pointer-events:auto }
+    #themes button { width:46px; height:46px; border-radius:50%; border:1px solid #ffffff55;
+      background:#ffffff12; font-size:20px; cursor:pointer; transition:.2s }
+    #themes button.active { border-color:var(--pink); box-shadow:0 0 14px var(--pink); transform:scale(1.12) }
+    #caption { min-height:5.2em; max-width:min(680px,92vw); text-align:center;
+      margin-top:8px; text-shadow:0 0 12px #000 }
+    #caption p { margin:.08em 0; line-height:1.15 }
+    #caption .es { color:var(--soft); font-size:clamp(23px,5vw,30px) }
+    #caption .ru { color:var(--pink); font-size:clamp(18px,3.8vw,22px) }
+    #caption .en { color:var(--violet); font-size:clamp(18px,3.8vw,22px) }
+    #start { position:fixed; left:50%; top:60%; transform:translateX(-50%);
+      border:1px solid var(--pink); border-radius:30px; background:#ffffff12;
+      color:var(--soft); padding:12px 28px; font:22px "Marck Script",cursive;
+      box-shadow:0 0 18px var(--pink); cursor:pointer; animation:pulse 2.2s infinite }
+    @keyframes pulse { 50% { box-shadow:0 0 32px var(--pink); transform:translateX(-50%) scale(1.05) } }
+  </style>
+</head>
+<body>
+  <canvas id="c" aria-label="Galaxia de palabras para Olga"></canvas>
+  <div id="title">Para Olga ♥</div>
+  <div id="hint">Arrastra para girar · toca una palabra</div>
+  <button id="start">Toca para comenzar</button>
+  <div id="dock">
+    <div id="themes" aria-label="Color de la galaxia">
+      <button class="active" data-theme="pink" aria-label="Rosa">💗</button>
+      <button data-theme="purple" aria-label="Violeta">💜</button>
+      <button data-theme="blue" aria-label="Azul">💙</button>
+      <button data-theme="gold" aria-label="Dorado">✨</button>
+    </div>
+    <div id="caption" aria-live="polite">
+      <p class="es"></p><p class="ru"></p><p class="en"></p>
+    </div>
+  </div>
+  <script>
+    const themes = {
+      pink:["#ff4fa3","#ffc9e4","#cfa8ff"],
+      purple:["#b58cff","#e6d9ff","#ff9ad5"],
+      blue:["#5ec8ff","#d2efff","#ffb3d9"],
+      gold:["#ffcf6b","#fff1c9","#ff9ec7"]
+    };
+    let colors=themes.pink;
+    const words=[
+      ["Olga","Olga","Olga"],["Pienso en ti","Думаю о тебе","I think of you"],
+      ["Te extraño","Скучаю по тебе","I miss you"],["Mi estrella","Моя звезда","My star"],
+      ["Mi universo","Моя вселенная","My universe"],["Tu sonrisa","Твоя улыбка","Your smile"],
+      ["Mi ternura","Моя нежность","My tenderness"],["Hermosa","Красавица","Beautiful"],
+      ["Mi sueño","Моя мечта","My dream"],["Mi corazón","Моё сердце","My heart"],
+      ["Mi luna","Моя луна","My moon"],["Mi luz","Мой свет","My light"],
+      ["Para siempre","Навсегда","Forever"],["Tu calidez","Твоё тепло","Your warmth"],
+      ["Tus ojos","Твои глаза","Your eyes"],["Contigo","Рядом с тобой","With you"],
+      ["Mi alma","Моя душа","My soul"],["Mi felicidad","Моё счастье","My happiness"],
+      ["Mi cielo","Моё небо","My sky"],["Mi destino","Моя судьба","My destiny"],
+      ["Abrázame","Обними меня","Hold me"],["Única","Единственная","The only one"],
+      ["Mi calma","Мой покой","My peace"],["Eres especial","Ты особенная","You are special"],
+      ["Cada día","Каждый день","Every day"],["Mi alegría","Моя радость","My joy"],
+      ["Estás en mis pensamientos","Ты в моих мыслях","You are in my thoughts"],
+      ["Estrellita","Звёздочка","Little star"],["Mi inspiración","Моё вдохновение","My inspiration"]
+    ];
+    const messages=[
+      ["Olga, pienso en ti más de lo que imaginas","Ольга, я думаю о тебе чаще, чем ты себе представляешь","Olga, I think of you more than you imagine"],
+      ["Eres la estrella de mi universo","Ты звезда моей вселенной","You are the star of my universe"],
+      ["Tu sonrisa ilumina mis días","Твоя улыбка освещает мои дни","Your smile lights up my days"],
+      ["Quisiera tenerte cerca, Olga","Мне так хочется, чтобы ты была рядом, Ольга","I wish you were close, Olga"],
+      ["Contigo hasta el silencio es bonito","С тобой даже тишина прекрасна","With you, even silence is beautiful"]
+    ];
+    const cv=document.getElementById("c"), ctx=cv.getContext("2d");
+    let W,H,cx,cy,U,dpr,started=false,startTime=0,yaw=.3,pitch=.3,drag=false,lastX=0,dragMoved=0;
+    let velocity=0,selected=null,stars=[],hearts=[];
+    function resize(){ dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+      cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+      cx=W/2; cy=(H-115)/2+20; U=Math.min(W*.45,(H-150)*.45);
+      stars=Array.from({length:innerWidth<700?180:330},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.2+.2,t:Math.random()*6}));
+    }
+    addEventListener("resize",resize); resize();
+    const items=words.map((t,i)=>{ const arm=i%5,u=Math.floor(i/5)/Math.ceil(words.length/5);
+      return {text:t,ru:t[1],en:t[2],r:.5+.62*u,a:arm*Math.PI*2/5+u*Math.PI*2.2+(Math.random()-.5)*.6,y:(Math.random()-.5)*.65}
+    });
+    function project(x,y,z,out){ const cyaw=Math.cos(yaw),syaw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+      const x1=x*cyaw+z*syaw,z1=-x*syaw+z*cyaw,y2=y*cp-z1*sp,z2=y*sp+z1*cp,f=2.6/(2.6+z2);
+      out.x=cx+x1*f*U; out.y=cy+y2*f*U; out.z=z2; out.f=f;
+    }
+    function setCaption(t){ document.querySelector(".es").textContent=t[0];document.querySelector(".ru").textContent=t[1];document.querySelector(".en").textContent=t[2] }
+    setCaption(messages[0]);
+    let mi=0; setInterval(()=>{if(!selected){mi=(mi+1)%messages.length;setCaption(messages[mi])}},7000);
+    function heart(t,s=.012){return {x:16*Math.pow(Math.sin(t),3)*s,y:- (13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*s}}
+    for(let i=0;i<150;i++){let h=heart(i/150*Math.PI*2);hearts.push(h)}
+    function hex(h,a){ h=h.slice(1); return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`}
+    function frame(now){
+      if(!drag){yaw+=velocity*.0005;velocity*=.94}
+      ctx.clearRect(0,0,W,H);
+      stars.forEach(s=>{ctx.globalAlpha=.25+.5*Math.abs(Math.sin(now*.001+s.t));ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});
+      ctx.globalAlpha=1;
+      let elapsed=started?(now-startTime)/1000:0;
+      if(started){
+        let intro=Math.min(1,elapsed/2.5);
+        hearts.forEach((h,i)=>{
+          const p={};project(h.x*intro,h.y*intro-.05,Math.sin(i/150*Math.PI*2)*.12,p);
+          ctx.globalAlpha=Math.max(0,Math.min(1,(elapsed-1.5)/1));ctx.fillStyle=colors[0];
+          ctx.shadowColor=colors[0];ctx.shadowBlur=8;ctx.font=`${8+2*p.f}px Georgia`;
+          ctx.fillText("♥",p.x,p.y);ctx.shadowBlur=0;
+        });
+        ctx.globalAlpha=1;
+        let visible=items.map(w=>{
+          const a=w.a+(elapsed*.018);const p={};
+          project(Math.cos(a)*w.r*intro,w.y*intro,Math.sin(a)*w.r*intro,p);
+          w.x=p.x;w.y=p.y;return {w,p};
+        }).sort((a,b)=>b.p.z-a.p.z);
+        visible.forEach(({w,p},index)=>{
+          ctx.globalAlpha=Math.max(.35,Math.min(1,.95-p.z*.35));
+          ctx.textAlign="center";ctx.textBaseline="middle";
+          ctx.font=`${Math.max(12,18*p.f*(w.text[0].includes("Olga")?1.25:1))}px "Marck Script",cursive`;
+          ctx.fillStyle=selected===w? "#fff":colors[index%3];
+          ctx.shadowColor=colors[0];ctx.shadowBlur=selected===w?18:8;
+          ctx.fillText(w.text[0],p.x,p.y);ctx.shadowBlur=0;
+        });
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    const start=document.getElementById("start");
+    function begin(){if(started)return;started=true;startTime=performance.now();start.style.opacity=0;setTimeout(()=>start.remove(),500)}
+    start.addEventListener("click",begin);
+    cv.addEventListener("pointerdown",e=>{if(!started)begin();drag=true;lastX=e.clientX;dragMoved=0;cv.setPointerCapture(e.pointerId);document.getElementById("hint").style.opacity=0});
+    cv.addEventListener("pointermove",e=>{if(!drag)return;let dx=e.clientX-lastX;dragMoved+=Math.abs(dx);yaw+=dx*.006;velocity=dx*.06;lastX=e.clientX});
+    cv.addEventListener("pointerup",e=>{drag=false;if(dragMoved<8){
+      let best=null,dist=2500;
+      items.forEach(w=>{if(!w.x)return;let d=(w.x-e.clientX)**2+(w.y-e.clientY)**2;if(d<dist){dist=d;best=w}});
+      if(best){selected=best;setCaption([best.text[0],best.ru,best.text[2]])}
+    }});
+    document.querySelectorAll("#themes button").forEach(b=>b.addEventListener("click",()=>{
+      colors=themes[b.dataset.theme]; document.documentElement.style.setProperty("--pink",colors[0]);
+      document.documentElement.style.setProperty("--soft",colors[1]);document.documentElement.style.setProperty("--violet",colors[2]);
+      document.querySelectorAll("#themes button").forEach(x=>x.classList.toggle("active",x===b));
+    }));
+  </script>
+</body>
+</html>
